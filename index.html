@@ -132,7 +132,7 @@ function parseConfig(raw,index){
  if(scheme==='vmess')return parseVmess(line);
  let u;try{u=new URL(line)}catch{return null}
  let host=u.hostname||'',port=u.port||'',name=decodeURIComponentSafe((line.split('#').slice(1).join('#')))||labels[scheme]+' '+(index+1);
- if(scheme==='ss'&&!host){const part=line.slice(line.indexOf('://')+3).split('#')[0];const decoded=decodeBase64(part);if(decoded){const m=decoded.match(/@?\[?([^:@]+)\]?:([0-9]+)/);if(m){host=m[1];port=m[2]}}}
+ if(scheme==='ss'&&!host){const part=line.slice(line.indexOf('://')+3).split('#')[0];const decoded=decodeBase64(part);if(decoded){const endpoint=decoded.slice(decoded.lastIndexOf('@')+1);const m=endpoint.match(/^\[([^\]]+)\]:(\d+)$/)||endpoint.match(/^([^:]+):(\d+)$/);if(m){host=m[1];port=m[2]}}}
  return {protocol:labels[scheme],host,port,name,raw:line};
 }
 function importText(text){
