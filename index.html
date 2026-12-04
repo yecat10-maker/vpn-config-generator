@@ -55,6 +55,7 @@
     </div>
     <p class="foot">Параметры конфигурации обрабатываются в браузере. QR-код формируется локально; библиотека для его отрисовки загружается с CDN. Не используйте публичные или чужие устройства для работы с личными VPN-ключами.</p>
   </main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -108,14 +109,15 @@
     const tag = $('name').value.trim() || 'VPN';
     currentLink = 'vless://' + uuid + '@' + address + ':' + port + '?' + params.toString() + '#' + encode(tag);
     $('output').value = currentLink;
-    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(currentLink);
     $('qrbox').innerHTML = '';
-    const img = document.createElement('img');
-    img.alt = 'QR-код VLESS-конфигурации';
-    img.width = 220; img.height = 220; img.referrerPolicy = 'no-referrer';
-    img.src = qr;
-    img.onerror = () => { $('qrbox').textContent = 'Не удалось загрузить QR-код. Ссылка уже создана — её можно скопировать.'; };
-    $('qrbox').appendChild(img);
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', 'QR-код VLESS-конфигурации');
+    $('qrbox').appendChild(canvas);
+    if (window.QRCode && window.QRCode.toCanvas) {
+      QRCode.toCanvas(canvas, currentLink, {width:220, margin:2, errorCorrectionLevel:'M'}, error => {
+        if (error) $('qrbox').textContent = 'Не удалось сформировать QR-код. Ссылку можно скопировать.';
+      });
+    } else { $('qrbox').textContent = 'Не загрузилась библиотека QR. Ссылку можно скопировать.'; }
     setStatus('Ссылка сформирована. Перед подключением проверьте параметры у администратора сервера.');
   });
 
