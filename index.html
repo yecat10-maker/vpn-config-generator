@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Локальный генератор VLESS-ссылок и QR-кодов.">
+  <title>VPN Config Generator</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--panel2:#192641;--text:#edf3ff;--muted:#9eacc7;--line:#2a3958;--accent:#72e0bf;--accent2:#b4f4df;--danger:#ff9b9b}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1d3451 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    .wrap{width:min(1080px,calc(100% - 32px));margin:42px auto 64px}.top{display:flex;align-items:center;gap:14px;margin-bottom:28px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#72e0bf,#3d9bd4);display:grid;place-items:center;color:#071321;font-weight:900;font-size:23px}
+    h1{font-size:clamp(25px,4vw,36px);line-height:1.12;margin:0}.subtitle{color:var(--muted);margin:5px 0 0}.notice{padding:13px 15px;border:1px solid #536044;background:#242a23;border-radius:12px;color:#e3edce;margin-bottom:20px}
+    .layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr);gap:20px}.card{background:linear-gradient(180deg,var(--panel),#10182a);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 16px 40px #0002}.card h2{font-size:18px;margin:0 0 17px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:flex;flex-direction:column;gap:6px}.wide{grid-column:1/-1}label{color:#cbd6eb;font-size:13px;font-weight:650}input,select{width:100%;border:1px solid var(--line);background:#0b1426;color:var(--text);padding:11px 12px;border-radius:10px;font:inherit;outline:none}input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #72e0bf20}.hint{font-size:12px;color:var(--muted)}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}button{border:0;border-radius:10px;padding:11px 16px;font:700 14px system-ui;cursor:pointer;background:var(--accent);color:#082019}button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}button:hover{filter:brightness(1.08)}button:focus-visible{outline:3px solid white;outline-offset:2px}
+    .result{display:flex;flex-direction:column;gap:13px}.result p{margin:0;color:var(--muted);font-size:13px}.output{min-height:110px;resize:vertical;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}.qrbox{display:grid;place-items:center;min-height:224px;background:#fff;border-radius:14px;padding:12px}.qrbox img{max-width:100%;height:auto}.qr-placeholder{color:#536078;text-align:center;font-size:13px}.status{min-height:20px;color:var(--accent2);font-size:13px}.foot{color:var(--muted);font-size:12px;margin-top:20px}.req{color:var(--accent)}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.wrap{margin-top:24px}.card{padding:17px}}@media(max-width:460px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.actions button{flex:1}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top"><div class="logo" aria-hidden="true">V</div><div><h1>VPN Config Generator</h1><p class="subtitle">Создание VLESS-ссылок и QR-кодов в браузере</p></div></header>
+    <div class="notice"><strong>Важно:</strong> генератор не создаёт VPN-сервер. Для подключения нужен уже настроенный сервер Xray с действующими параметрами. Не вставляйте сюда чужие или секретные данные на публичных компьютерах.</div>
+    <div class="layout">
+      <section class="card" aria-labelledby="formTitle">
+        <h2 id="formTitle">Параметры подключения</h2>
+        <form id="configForm">
+          <div class="grid">
+            <div class="field"><label for="name">Название профиля</label><input id="name" value="My VPN" maxlength="64" placeholder="Например, Домашний VPN"></div>
+            <div class="field"><label for="address">Адрес сервера <span class="req">*</span></label><input id="address" required placeholder="vpn.example.com"></div>
+            <div class="field"><label for="port">Порт <span class="req">*</span></label><input id="port" type="number" min="1" max="65535" value="443" required></div>
+            <div class="field"><label for="uuid">UUID <span class="req">*</span></label><input id="uuid" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off"></div>
+            <div class="field"><label for="security">Шифрование</label><select id="security"><option value="none">none</option></select></div>
+            <div class="field"><label for="network">Транспорт</label><select id="network"><option value="tcp">TCP (RAW)</option><option value="ws">WebSocket</option><option value="grpc">gRPC</option></select></div>
+            <div class="field"><label for="tls">Защита</label><select id="tls"><option value="tls">TLS</option><option value="reality">REALITY</option><option value="none">Без TLS</option></select></div>
+            <div class="field"><label for="sni">SNI / Server Name</label><input id="sni" placeholder="www.example.com"></div>
+            <div class="field"><label for="fp">Fingerprint</label><select id="fp"><option value="">Не указывать</option><option value="chrome">chrome</option><option value="firefox">firefox</option><option value="safari">safari</option><option value="randomized">randomized</option></select></div>
+            <div class="field"><label for="flow">Flow</label><select id="flow"><option value="">Не указывать</option><option value="xtls-rprx-vision">xtls-rprx-vision</option></select></div>
+            <div class="field wide" id="realityFields" hidden><label for="pbk">REALITY Public Key</label><input id="pbk" placeholder="Публичный ключ REALITY"><span class="hint">Публичный ключ сервера, не приватный.</span></div>
+            <div class="field wide" id="sidField" hidden><label for="sid">REALITY Short ID</label><input id="sid" placeholder="Short ID"></div>
+            <div class="field wide" id="wsFields" hidden><label for="path">WebSocket Path</label><input id="path" value="/" placeholder="/path"></div>
+            <div class="field wide" id="grpcFields" hidden><label for="serviceName">gRPC Service Name</label><input id="serviceName" placeholder="имя сервиса"></div>
+          </div>
+          <div class="actions"><button type="submit">Сгенерировать ссылку</button><button type="button" class="secondary" id="resetBtn">Очистить</button></div>
+        </form>
+      </section>
+      <aside class="card result" aria-labelledby="resultTitle">
+        <h2 id="resultTitle">Результат</h2>
+        <p>Ссылка VLESS для импорта в совместимый клиент, например Hiddify или Happ.</p>
+        <textarea class="output" id="output" readonly aria-label="Сгенерированная VLESS-ссылка" placeholder="Здесь появится VLESS-ссылка"></textarea>
+        <div class="actions"><button type="button" id="copyBtn" class="secondary">Копировать ссылку</button><button type="button" id="downloadBtn" class="secondary">Скачать .txt</button></div>
+        <div class="qrbox" id="qrbox"><div class="qr-placeholder">QR-код появится после генерации</div></div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+      </aside>
+    </div>
+    <p class="foot">Работа выполняется локально в вашем браузере. Для QR-кода используется внешний сервис QR Server; в него передаётся только готовая ссылка при генерации QR-кода. Не используйте QR-код для секретов на недоверенном устройстве.</p>
+  </main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const form = $('configForm');
+  let currentLink = '';
+  const setStatus = message => $('status').textContent = message;
+  const toggleFields = () => {
+    const tls = $('tls').value;
+    $('realityFields').hidden = tls !== 'reality';
+    $('sidField').hidden = tls !== 'reality';
+    $('wsFields').hidden = $('network').value !== 'ws';
+    $('grpcFields').hidden = $('network').value !== 'grpc';
+    $('sni').required = tls !== 'none';
+    $('pbk').required = tls === 'reality';
+  };
+  $('tls').addEventListener('change', toggleFields);
+  $('network').addEventListener('change', toggleFields);
+  toggleFields();
+
+  const validUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  const encode = value => encodeURIComponent(value);
+  const cleanHost = value => value.trim().replace(/^\[|\]$/g, '');
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    setStatus('');
+    const host = cleanHost($('address').value);
+    const port = Number($('port').value);
+    const uuid = $('uuid').value.trim();
+    if (!host || /[\s/@?#]/.test(host)) return setStatus('Проверьте адрес сервера.');
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return setStatus('Порт должен быть от 1 до 65535.');
+    if (!validUuid(uuid)) return setStatus('UUID имеет неверный формат.');
+    const tls = $('tls').value;
+    const network = $('network').value;
+    const params = new URLSearchParams();
+    params.set('encryption', 'none');
+    params.set('type', network);
+    if (tls !== 'none') {
+      params.set('security', tls);
+      if ($('sni').value.trim()) params.set('sni', $('sni').value.trim());
+      if ($('fp').value) params.set('fp', $('fp').value);
+    } else params.set('security', 'none');
+    if ($('flow').value) params.set('flow', $('flow').value);
+    if (tls === 'reality') {
+      params.set('pbk', $('pbk').value.trim());
+      if ($('sid').value.trim()) params.set('sid', $('sid').value.trim());
+    }
+    if (network === 'ws') params.set('path', $('path').value.trim() || '/');
+    if (network === 'grpc' && $('serviceName').value.trim()) params.set('serviceName', $('serviceName').value.trim());
+    const address = host.includes(':') ? '[' + host + ']' : host;
+    const tag = $('name').value.trim() || 'VPN';
+    currentLink = 'vless://' + uuid + '@' + address + ':' + port + '?' + params.toString() + '#' + encode(tag);
+    $('output').value = currentLink;
+    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(currentLink);
+    $('qrbox').innerHTML = '';
+    const img = document.createElement('img');
+    img.alt = 'QR-код VLESS-конфигурации';
+    img.width = 220; img.height = 220; img.referrerPolicy = 'no-referrer';
+    img.src = qr;
+    img.onerror = () => { $('qrbox').textContent = 'Не удалось загрузить QR-код. Ссылка уже создана — её можно скопировать.'; };
+    $('qrbox').appendChild(img);
+    setStatus('Ссылка сформирована. Перед подключением проверьте параметры у администратора сервера.');
+  });
+
+  $('copyBtn').addEventListener('click', async () => {
+    if (!currentLink) return setStatus('Сначала сформируйте ссылку.');
+    try { await navigator.clipboard.writeText(currentLink); setStatus('Ссылка скопирована.'); }
+    catch { $('output').select(); setStatus('Автокопирование недоступно — выделите и скопируйте ссылку вручную.'); }
+  });
+  $('downloadBtn').addEventListener('click', () => {
+    if (!currentLink) return setStatus('Сначала сформируйте ссылку.');
+    const blob = new Blob([currentLink + '\n'], {type:'text/plain;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'vpn-config.txt'; a.click();
+    URL.revokeObjectURL(url);
+    setStatus('Файл подготовлен к скачиванию.');
+  });
+  $('resetBtn').addEventListener('click', () => {
+    form.reset(); $('output').value = ''; currentLink = '';
+    $('qrbox').innerHTML = '<div class="qr-placeholder">QR-код появится после генерации</div>';
+    toggleFields(); setStatus('');
+  });
+})();
+</script>
+</body>
+</html>
