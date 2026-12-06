@@ -207,6 +207,7 @@ function gistIdFromUrl(value){
 $('publishGist').addEventListener('click',async()=>{
  const token=$('gistToken').value.trim(),existingUrl=$('gistUrl').value.trim();
  const content=configs.map(c=>c.raw).join('\\n')+'\\n';
+ if(new TextEncoder().encode(content).length>1_000_000)return setStatus('gistStatus','Список превышает лимит GitHub Gist 1 МБ. Удалите лишние конфигурации и повторите.');
  $('gistResult').hidden=true;
  if(!configs.length)return setStatus('gistStatus','Сначала импортируйте конфигурации.');
  if(!token)return setStatus('gistStatus','Введите GitHub token.');
