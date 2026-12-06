@@ -47,7 +47,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;ma
 <p class="hint">Вставьте содержимое подписки или загрузите текстовый список по публичной ссылке. Поддерживаются VLESS, VMess, Trojan, Shadowsocks, Hysteria2 и TUIC.</p>
 <div class="import-grid">
 <div class="field wide"><label for="subUrl">URL подписки</label><input id="subUrl" type="url" placeholder="https://raw.githubusercontent.com/owner/repo/main/verified_configs.txt"><span class="hint">Для защиты разрешены raw.githubusercontent.com, gist.githubusercontent.com и cdn.jsdelivr.net.</span></div>
-<div class="field wide"><div class="actions" style="margin-top:0"><button class="primary" id="loadUrl" type="button">Загрузить по URL</button><button class="secondary" id="loadPublic" type="button">Открыть публичный список VPN Free Russia</button></div></div>
+<div class="field wide"><div class="actions" style="margin-top:0"><button class="primary" id="loadMobile" type="button">Подборка для мобильного интернета РФ</button><button class="primary" id="loadHome" type="button">Подборка для домашнего Wi-Fi</button><button class="secondary" id="loadUrl" type="button">Загрузить по URL</button><button class="secondary" id="loadPublic" type="button">VPN Free Russia</button></div><span class="hint">Подборки будут добавлены к уже загруженным серверам, дубликаты удаляются. Источники заявляют автоматическое обновление и/или сортировку, но доступность ChatGPT, YouTube и Telegram нужно проверять отдельно у своего оператора и провайдера.</span></div>
 <div class="field wide"><label for="subText">Или вставьте конфигурации / подписку</label><textarea class="textarea" id="subText" placeholder="vless://...&#10;vmess://...&#10;trojan://..."></textarea></div>
 <div class="field wide"><div class="actions" style="margin-top:0"><button class="primary" id="parseText" type="button">Импортировать список</button><button class="secondary" id="clearList" type="button">Очистить список</button></div></div>
 </div>
@@ -71,6 +71,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;ma
 <input id="search" type="search" placeholder="Поиск: имя, адрес, страна, порт…">
 <select id="protocolFilter"><option value="">Все протоколы</option><option>VLESS</option><option>VMess</option><option>Trojan</option><option>Shadowsocks</option><option>Hysteria2</option><option>TUIC</option><option>Другие</option></select>
 <select id="sortFilter"><option value="name">Сортировка: название</option><option value="protocol">По протоколу</option><option value="host">По адресу</option></select>
+<select id="sourceFilter"><option value="">Все подборки</option><option value="mobile">Мобильный интернет РФ</option><option value="home">Домашний Wi-Fi</option><option value="other">Другие источники</option></select>
 <button class="secondary" id="exportList" type="button">Экспорт видимого</button><button class="primary" id="exportHapp" type="button">Подписка для Happ</button>
 </div>
 <p class="hint">«Подписка для Happ» скачивает TXT со <strong>всеми импортированными конфигурациями</strong>, независимо от поиска и фильтров. Чтобы получить постоянную HTTPS-ссылку, разместите файл на HTTPS-хостинге (например, в GitHub Gist) и добавьте его raw-ссылку в Happ. Любой, у кого есть ссылка на файл, сможет получить его содержимое — не загружайте приватные доступы.</p>
@@ -86,6 +87,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;ma
 const $=id=>document.getElementById(id);
 let currentLink='',configs=[],visible=[];
 const publicUrl='https://raw.githubusercontent.com/aviamastersgh/vpn-free-russia/main/verified_configs.txt';
+const mobileUrl='https://raw.githubusercontent.com/pie-with-jam/PulseProxy/refs/heads/main/githubmirror/30.txt';
+const homeUrl='https://raw.githubusercontent.com/imnocrew/vpn-configs/master/top200.txt';
 const setStatus=(id,msg)=>$(id).textContent=msg;
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));
@@ -126,9 +129,15 @@ $('configForm').addEventListener('submit',e=>{
 $('copyBtn').addEventListener('click',async()=>{if(!currentLink)return setStatus('genStatus','Сначала сформируйте ссылку.');try{await navigator.clipboard.writeText(currentLink);setStatus('genStatus','Ссылка скопирована.')}catch{$('output').select();setStatus('genStatus','Скопируйте выделенную ссылку вручную.')}});
 $('downloadBtn').addEventListener('click',()=>{if(!currentLink)return setStatus('genStatus','Сначала сформируйте ссылку.');downloadText('vpn-config.txt',currentLink+'\n')});
 $('resetBtn').addEventListener('click',()=>{$('configForm').reset();$('output').value='';currentLink='';$('qrbox').innerHTML='<div class="qr-placeholder">QR-код появится после генерации</div>';toggleFields();setStatus('genStatus','')});
-function decodeBase64(s){try{const normalized=s.replace(/-/g,'+').replace(/_/g,'/');const bin=atob(normalized);const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes)}catch{return ''}}
+function decodeBase64(s){try{let normalized=s.replace(/-/g,'+').replace(/_/g,'/');normalized+='='.repeat((4-normalized.length%4)%4);const bin=atob(normalized);const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes)}catch{return ''}}
 function decodeMaybeBase64(text){
  const t=text.trim();if(/^(?:vless|vmess|trojan|ss|shadowsocks|hysteria2|hy2|tuic|socks):\/\//i.test(t))return t;
+ const uriPattern=/^(?:vless|vmess|trojan|ss|shadowsocks|hysteria2|hy2|tuic|socks):\/\//i;
+ const perLine=t.split(/\r?\n/).map(line=>{
+  const value=line.trim();if(!value||uriPattern.test(value))return value;
+  const decodedLine=decodeBase64(value);return uriPattern.test(decodedLine.trim())?decodedLine.trim():value;
+ }).join('\n');
+ if(perLine!==t)return perLine;
  const compact=t.replace(/\s/g,'');if(compact.length<24||!/^[A-Za-z0-9+/_=-]+$/.test(compact))return t;
  const decoded=decodeBase64(compact);if(decoded&&/(?:vless|vmess|trojan|ss|shadowsocks|hysteria2|hy2|tuic):\/\//i.test(decoded))return decoded;
  return t;
@@ -148,29 +157,33 @@ function parseConfig(raw,index){
  if(scheme==='ss'&&!host){const part=line.slice(line.indexOf('://')+3).split('#')[0];const decoded=decodeBase64(part);if(decoded){const endpoint=decoded.slice(decoded.lastIndexOf('@')+1);const m=endpoint.match(/^\[([^\]]+)\]:(\d+)$/)||endpoint.match(/^([^:]+):(\d+)$/);if(m){host=m[1];port=m[2]}}}
  return {protocol:labels[scheme],host,port,name,raw:line};
 }
-function importText(text){
+function importText(text,sourceKey='other',sourceLabel='Импорт вручную',append=false){
  const expanded=decodeMaybeBase64(text);
  const lines=expanded.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#'));
  const next=[],seen=new Set();
- lines.forEach((line,i)=>{const item=parseConfig(line,i);if(item&&!seen.has(item.raw)){seen.add(item.raw);next.push(item)}});
- configs=next;renderList();
- setStatus('importStatus',next.length?'Импортировано конфигураций: '+next.length+'. Проверка подключения не выполнялась.':'Не найдено поддерживаемых конфигураций. Проверьте формат подписки.');
+ lines.forEach((line,i)=>{const item=parseConfig(line,i);if(item&&!seen.has(item.raw)){seen.add(item.raw);item.sourceKey=sourceKey;item.sourceLabel=sourceLabel;next.push(item)}});
+ const existing=new Set(configs.map(c=>c.raw));
+ const added=append?next.filter(c=>!existing.has(c.raw)):next;
+ configs=append?configs.concat(added):next;renderList();
+ setStatus('importStatus',next.length?'Из источника «'+sourceLabel+'» распознано: '+next.length+'; добавлено новых: '+added.length+'. Проверка подключения не выполнялась.':'Не найдено поддерживаемых конфигураций. Проверьте формат подписки.');
 }
-$('parseText').addEventListener('click',()=>importText($('subText').value));
-async function fetchSubscription(url){
+$('parseText').addEventListener('click',()=>importText($('subText').value,'other','Импорт вручную',false));
+async function fetchSubscription(url,sourceKey='url',sourceLabel='URL подписки',append=false){
  let parsed;try{parsed=new URL(url)}catch{throw Error('Введите корректный URL.')}
  const allowed=['raw.githubusercontent.com','gist.githubusercontent.com','cdn.jsdelivr.net'];
  if(parsed.protocol!=='https:'||!allowed.includes(parsed.hostname))throw Error('Разрешены только HTTPS-ссылки с raw.githubusercontent.com, gist.githubusercontent.com или cdn.jsdelivr.net.');
  const response=await fetch(parsed.href,{cache:'no-store',credentials:'omit'});
  if(!response.ok)throw Error('Ссылка вернула HTTP '+response.status+'.');
  const body=await response.text();if(body.length>5_000_000)throw Error('Файл слишком большой (лимит 5 МБ).');
- $('subText').value=body;importText(body);
+ $('subText').value=body;importText(body,sourceKey,sourceLabel,append);
 }
-$('loadUrl').addEventListener('click',async()=>{setStatus('importStatus','Загружаю подписку…');try{await fetchSubscription($('subUrl').value.trim())}catch(e){setStatus('importStatus',e.message)}});
-$('loadPublic').addEventListener('click',async()=>{$('subUrl').value=publicUrl;setStatus('importStatus','Загружаю публичный список…');try{await fetchSubscription(publicUrl)}catch(e){setStatus('importStatus',e.message+' Можно открыть ссылку отдельно и вставить содержимое вручную.')}});
+$('loadUrl').addEventListener('click',async()=>{setStatus('importStatus','Загружаю подписку…');try{await fetchSubscription($('subUrl').value.trim(),'url','URL подписки',false)}catch(e){setStatus('importStatus',e.message)}});
+$('loadMobile').addEventListener('click',async()=>{setStatus('importStatus','Загружаю подборку для мобильного интернета РФ…');try{await fetchSubscription(mobileUrl,'mobile','Мобильный интернет РФ',true)}catch(e){setStatus('importStatus',e.message)}});
+$('loadHome').addEventListener('click',async()=>{setStatus('importStatus','Загружаю подборку для домашнего Wi-Fi…');try{await fetchSubscription(homeUrl,'home','Домашний Wi-Fi — Top 200',true)}catch(e){setStatus('importStatus',e.message)}});
+$('loadPublic').addEventListener('click',async()=>{$('subUrl').value=publicUrl;setStatus('importStatus','Загружаю публичный список…');try{await fetchSubscription(publicUrl,'public','VPN Free Russia',false)}catch(e){setStatus('importStatus',e.message+' Можно открыть ссылку отдельно и вставить содержимое вручную.')}});
 function renderList(){
- const q=$('search').value.toLowerCase().trim(),proto=$('protocolFilter').value,sort=$('sortFilter').value;
- visible=configs.filter(c=>(!proto||c.protocol===proto)&&(!q||[c.name,c.host,c.port,c.protocol,c.raw].join(' ').toLowerCase().includes(q)));
+ const q=$('search').value.toLowerCase().trim(),proto=$('protocolFilter').value,sort=$('sortFilter').value,source=$('sourceFilter').value;
+ visible=configs.filter(c=>(!proto||c.protocol===proto)&&(!source||(source==='other'?(!['mobile','home'].includes(c.sourceKey)):c.sourceKey===source))&&(!q||[c.name,c.host,c.port,c.protocol,c.raw,c.sourceLabel||''].join(' ').toLowerCase().includes(q)));
  visible.sort((a,b)=>String(a[sort==='protocol'?'protocol':sort==='host'?'host':'name']).localeCompare(String(b[sort==='protocol'?'protocol':sort==='host'?'host':'name'])));
  $('totalCount').textContent=configs.length;$('visibleCount').textContent=visible.length;$('protocolCount').textContent=new Set(configs.map(c=>c.protocol)).size;
  const box=$('configList');box.innerHTML='';
@@ -179,7 +192,7 @@ function renderList(){
   const row=document.createElement('article');row.className='item';
   const info=document.createElement('div'),title=document.createElement('div'),meta=document.createElement('div'),host=document.createElement('div');
   title.className='item-title';title.textContent=c.name;meta.className='meta';
-  [c.protocol,c.port?'Порт '+c.port:'Порт не указан'].forEach(v=>{const chip=document.createElement('span');chip.className='chip';chip.textContent=v;meta.appendChild(chip)});
+  [c.protocol,c.port?'Порт '+c.port:'Порт не указан',c.sourceLabel||'Источник неизвестен'].forEach(v=>{const chip=document.createElement('span');chip.className='chip';chip.textContent=v;meta.appendChild(chip)});
   host.className='host';host.textContent=c.host||'Адрес не распознан';
   info.append(title,meta,host);
   const actions=document.createElement('div');actions.className='item-actions';
@@ -199,7 +212,7 @@ async function copyText(value){try{await navigator.clipboard.writeText(value);se
 function openQr(value,name){$('qrTitle').textContent=name||'QR-код конфигурации';drawQr($('modalQr'),value,260);$('qrModal').classList.add('open')}
 $('closeQr').addEventListener('click',()=>$('qrModal').classList.remove('open'));
 $('qrModal').addEventListener('click',e=>{if(e.target===$('qrModal'))$('qrModal').classList.remove('open')});
-['search','protocolFilter','sortFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',renderList));
+['search','protocolFilter','sortFilter','sourceFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',renderList));
 $('clearList').addEventListener('click',()=>{configs=[];visible=[];$('subText').value='';renderList();setStatus('importStatus','Список очищен.')});
 function downloadText(name,text){const blob=new Blob([text],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('exportList').addEventListener('click',()=>{if(!visible.length)return setStatus('importStatus','Нет конфигураций для экспорта.');downloadText('vpn-configs.txt',visible.map(c=>c.raw).join('\n')+'\n');setStatus('importStatus','Отфильтрованный список подготовлен к скачиванию.')});
