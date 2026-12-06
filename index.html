@@ -230,8 +230,11 @@ $('publishGist').addEventListener('click',async()=>{
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.message||('GitHub API вернул ошибку HTTP '+response.status+'.'));
   if(data.public!==false)throw new Error('GitHub не подтвердил секретный режим Gist. Проверьте Gist вручную, ссылку не используйте.');
-  const raw=data.files&&data.files['happ-subscription.txt']&&data.files['happ-subscription.txt'].raw_url;
-  if(!raw||!data.html_url)throw new Error('Gist создан, но GitHub не вернул ссылки на файл. Откройте список Gist в своём GitHub.');
+  const versionedRaw=data.files&&data.files['happ-subscription.txt']&&data.files['happ-subscription.txt'].raw_url;
+  if(!versionedRaw||!data.html_url)throw new Error('Gist создан, но GitHub не вернул ссылки на файл. Откройте список Gist в своём GitHub.');
+  const rawUrl=new URL(versionedRaw),rawParts=rawUrl.pathname.split('/').filter(Boolean),rawPos=rawParts.indexOf('raw');
+  if(rawPos>=0&&/^[a-f0-9]{20,}$/i.test(rawParts[rawPos+1]||''))rawParts.splice(rawPos+1,1);
+  const raw=rawUrl.origin+'/'+rawParts.join('/');
   $('gistUrl').value=data.html_url;$('gistPageLink').href=data.html_url;$('gistRawValue').value=raw;$('gistResult').hidden=false;
   setStatus('gistStatus',(gistId?'Подписка обновлена. ':'Новый секретный Gist создан. ')+configs.length+' конфигураций опубликовано.');
  }catch(err){
