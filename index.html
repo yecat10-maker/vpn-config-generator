@@ -172,7 +172,8 @@ function renderList(){
   const actions=document.createElement('div');actions.className='item-actions';
   const copy=document.createElement('button');copy.className='secondary small';copy.textContent='Копировать';copy.addEventListener('click',()=>copyText(c.raw));
   const qr=document.createElement('button');qr.className='secondary small';qr.textContent='QR-код';qr.addEventListener('click',()=>openQr(c.raw,c.name));
-  actions.append(copy,qr);row.append(info,actions);box.appendChild(row);
+  const happ=document.createElement('button');happ.className='secondary small';happ.textContent='Для Happ';happ.title='Скопировать ссылку для импорта в Happ';happ.addEventListener('click',async()=>{await copyText(c.raw);setStatus('importStatus','Ссылка скопирована. В Happ выберите «+» → импорт из буфера обмена или вставьте ссылку.')});
+  actions.append(copy,qr,happ);row.append(info,actions);box.appendChild(row);
  });
 }
 async function copyText(value){try{await navigator.clipboard.writeText(value);setStatus('importStatus','Конфигурация скопирована.')}catch{setStatus('importStatus','Буфер обмена недоступен. Выберите конфигурацию через экспорт списка.')}}
